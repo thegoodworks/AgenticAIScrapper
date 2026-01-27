@@ -6,6 +6,8 @@ An intelligent web scraping and search system for arXiv papers with AI-powered a
 
 - 🔍 **Intelligent Scraping**: Automatically scrape new and recent papers from arXiv
 - 🧠 **AI-Powered Search**: Advanced search with keyword ranking and semantic understanding
+- 🤖 **LLM Paper Selection**: Use AI to select top papers based on editorial criteria (novelty, efficiency, utility)
+- 📰 **Headline Generation**: Auto-generate punchy headlines and technical stories for selected papers
 - 💾 **Smart Caching**: File-based caching with TTL and size management
 - 🎯 **Advanced Filtering**: Filter by authors, year, keywords, subjects, and more
 - 📊 **Statistical Analysis**: Get insights about paper collections
@@ -111,6 +113,45 @@ python main.py cache --clear
 python main.py cache --clear-expired
 ```
 
+### 6. LLM-Powered Paper Selection
+
+Use AI to select the most newsworthy papers based on editorial criteria:
+
+```bash
+# Select top 10 papers using LLM
+python main.py select --input papers.json --output selection.json
+
+# Select top 5 papers with custom model
+python main.py select --input papers.json --top-k 5 --model google/gemma-3-27b-it:free --output selection.json
+
+# Save just the selected papers (without metadata)
+python main.py select --input papers.json --output selection.json --output-papers selected_papers.json
+```
+
+Selection criteria (in order of importance):
+- **Knowledge Contribution**: Significant advances in the field
+- **AI Relevance**: Direct relevance to AI, technology, and innovation
+- **Novelty**: First-of-its-kind innovations
+- **Efficiency**: Massive gains in speed or memory
+- **Utility**: Integration with popular frameworks
+- **Tangibility**: Visible/audible results (demos, voice cloning, etc.)
+
+### 7. Generate Headlines & Stories
+
+Generate punchy, news-oriented headlines and technical stories for selected papers:
+
+```bash
+# Generate headlines from selection results
+python main.py headlines --input selection.json --output headlines.json
+
+# Use a different model
+python main.py headlines --input selection.json --model google/gemma-3-27b-it:free --output headlines.json
+```
+
+Output format:
+- **Headline**: Punchy, news-oriented (e.g., "NVIDIA AI Open-Sourced KVzap: A SOTA KV Cache Pruning Method")
+- **Story**: Dense technical paragraph with metrics, innovations, and open-source availability
+
 ## 🔥 API Examples
 
 ### Using the Web API
@@ -178,6 +219,36 @@ print(f"Total authors: {stats['unique_authors']}")
 similar = agent.find_similar_papers(papers[0], top_k=5)
 ```
 
+### LLM-Powered Selection & Headlines
+
+```python
+from src.agents.selection_agent import SelectionAgent
+from src.agents.headline_agent import HeadlineAgent
+
+# Initialize selection agent (requires OPENROUTER_API_KEY env var)
+selector = SelectionAgent(top_k=10)
+
+# Select top papers
+selection_result = selector.select_papers(papers)
+print(f"Selected {len(selection_result.selected_papers)} papers")
+
+for selected in selection_result.selected_papers:
+    print(f"#{selected.rank}: {selected.paper.title}")
+    print(f"  Why: {selected.justification}")
+
+# Generate headlines for selected papers
+headline_agent = HeadlineAgent()
+headline_result = headline_agent.generate_headlines(selection_result)
+
+for headline in headline_result.headlines:
+    print(f"Headline: {headline.headline}")
+    print(f"Story: {headline.story}")
+
+# Save results
+selection_result.save_to_file("selection.json")
+headline_result.save_to_file("headlines.json")
+```
+
 ## 🎯 Advanced Examples
 
 ### Scrape Multiple Categories
@@ -237,7 +308,20 @@ for cat in categories:
 
 ## 📊 Use Cases
 
-### 1. Research Literature Review
+### 1. Full AI News Pipeline (Scrape → Select → Headlines)
+
+```bash
+# Step 1: Scrape latest AI papers with abstracts
+python main.py scrape --category cs.AI --fetch-abstracts --output papers.json
+
+# Step 2: Use LLM to select top 10 newsworthy papers
+python main.py select --input papers.json --top-k 10 --output selection.json
+
+# Step 3: Generate headlines and stories for publication
+python main.py headlines --input selection.json --output headlines.json
+```
+
+### 2. Research Literature Review
 
 ```bash
 # Find all transformer papers from 2024
@@ -275,28 +359,39 @@ MAX_CACHE_SIZE_MB=500
 RATE_LIMIT=1.0
 MAX_RETRIES=3
 
-# Optional: AI features (if using)
-OPENAI_API_KEY=your_key_here
+# OpenRouter API (required for select and headlines commands)
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_MODEL=google/gemma-3-27b-it:free  # Optional: default model
+OPENROUTER_SITE_NAME=AgenticAIScrapper       # Optional: for OpenRouter rankings
 ```
+
+Get your OpenRouter API key at [openrouter.ai](https://openrouter.ai/)
 
 ## 📁 Project Structure
 
 ```
 arxiv-agent-scraper/
 ├── src/
-│   ├── scrapers/        # Web scraping modules
-│   ├── agents/          # AI agent modules
-│   ├── models/          # Data models
-│   ├── storage/         # Caching and storage
-│   └── utils/           # Utility functions
-├── data/                # Data directory
-│   ├── cache/          # Cached responses
-│   └── processed/      # Processed data
-├── tests/              # Unit tests
-├── api.py              # FastAPI application
-├── main.py             # CLI application
-├── requirements.txt    # Dependencies
-└── README.md          # This file
+│   ├── scrapers/           # Web scraping modules
+│   │   └── arxiv_scraper.py
+│   ├── agents/             # AI agent modules
+│   │   ├── base_agent.py       # Abstract base class
+│   │   ├── search_agent.py     # Search and filtering
+│   │   ├── selection_agent.py  # LLM paper selection
+│   │   └── headline_agent.py   # Headline/story generation
+│   ├── models/             # Data models
+│   │   └── paper.py
+│   ├── storage/            # Caching and storage
+│   │   └── cache.py
+│   └── utils/              # Utility functions
+├── data/                   # Data directory
+│   ├── cache/              # Cached responses
+│   └── processed/          # Processed data
+├── tests/                  # Unit tests
+├── api.py                  # FastAPI application
+├── main.py                 # CLI application
+├── requirements.txt        # Dependencies
+└── README.md               # This file
 ```
 
 ## 🧪 Testing
@@ -349,6 +444,8 @@ This tool is for educational and research purposes. Please:
 ## 🗺️ Roadmap
 
 - [x] Web API with FastAPI and uvicorn
+- [x] LLM-powered paper selection (SelectionAgent)
+- [x] Automated headline & story generation (HeadlineAgent)
 - [ ] Add semantic search using embeddings
 - [ ] Support for more paper sources (bioRxiv, etc.)
 - [ ] Web interface (Flask/FastAPI)

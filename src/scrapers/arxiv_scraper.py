@@ -89,7 +89,7 @@ class ArxivScraper:
     
     def scrape_new_papers(
         self, 
-        category: str = "cs.AI",
+        category: str = "cs.AI", 
         force_refresh: bool = False
     ) -> List[Paper]:
         """
